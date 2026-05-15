@@ -1,0 +1,6 @@
+{
+  "name": "PaperMind AI",
+  "description": "Intelligent Research Paper Summarizer & Research Assistant powered by Gemini AI. Upload PDFs, generate summaries, keywords, citations, and chat with your papers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,60 @@
+{
+  "entities": {
+    "users": {
+      "title": "User",
+      "description": "App users and their profile info",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "profileImage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt"]
+    },
+    "researchPapers": {
+      "title": "Research Paper",
+      "description": "A research paper document with its AI processing results",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "filename": { "type": "string" },
+        "extractedText": { "type": "string" },
+        "summary": { "type": "string" },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "citations": { "type": "object" },
+        "status": { "type": "string" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "filename", "uploadedAt"]
+    },
+    "chatHistory": {
+      "title": "Chat Message",
+      "description": "Individual chat message for a paper",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "paperId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "ai"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "paperId", "role", "content", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "users",
+      "description": "User profiles"
+    },
+    "researchPapers/{paperId}": {
+      "schema": "researchPapers",
+      "description": "Uploaded research papers and their analysis"
+    },
+    "researchPapers/{paperId}/chats/{chatId}": {
+      "schema": "chatHistory",
+      "description": "Chat conversations linked to specific papers"
+    }
+  }
+}

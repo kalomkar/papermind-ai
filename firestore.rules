@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Collections ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      // Updates are restricted to specific fields
+      allow update: if isOwner(userId) && isValidId(userId) && 
+                      isValidUserUpdate(incoming()) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['name', 'profileImage']);
+
+      function isValidUser(data) {
+        return data.keys().hasAll(['name', 'createdAt']) &&
+               data.keys().size() <= 6 &&
+               data.name is string && data.name.size() <= 200 &&
+               (data.get('email', '') == '' || (data.email is string && data.email.size() <= 300)) &&
+               (data.get('phoneNumber', '') == '' || (data.phoneNumber is string && data.phoneNumber.size() <= 30)) &&
+               data.createdAt == request.time;
+      }
+
+      function isValidUserUpdate(data) {
+        return data.name is string && data.name.size() <= 200 &&
+               data.createdAt == existing().createdAt;
+      }
+    }
+
+    match /researchPapers/{paperId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(paperId) && resource.data.userId == request.auth.uid;
+      
+      allow create: if isSignedIn() && 
+                      isValidId(paperId) &&
+                      isValidPaperCreate(incoming()) &&
+                      incoming().userId == request.auth.uid;
+      
+      allow update: if isSignedIn() && 
+                      isValidId(paperId) &&
+                      resource.data.userId == request.auth.uid &&
+                      isValidPaperUpdate(incoming()) &&
+                      incoming().userId == existing().userId &&
+                      (
+                        // Allow updating processed status and results
+                        incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'keywords', 'citations', 'extractedText', 'status'])
+                      );
+
+      allow delete: if isSignedIn() && isValidId(paperId) && resource.data.userId == request.auth.uid;
+
+      function isValidPaperCreate(data) {
+        return data.keys().hasAll(['userId', 'filename', 'uploadedAt']) &&
+               data.userId == request.auth.uid &&
+               data.filename is string && data.filename.size() <= 500 &&
+               data.uploadedAt == request.time;
+      }
+
+      function isValidPaperUpdate(data) {
+        return data.filename is string && data.filename.size() <= 500 &&
+               data.uploadedAt == existing().uploadedAt &&
+               (data.get('summary', '') == '' || (data.summary is string && data.summary.size() <= 40000)) &&
+               (data.get('extractedText', '') == '' || (data.extractedText is string && data.extractedText.size() <= 200000)) &&
+               (data.get('status', '') == '' || (data.status is string && data.status.size() <= 100));
+      }
+    }
+
+    match /researchPapers/{paperId}/chats/{chatId} {
+      // Note: List queries don't check isValidId for the collection being queried, but we check paperId
+      allow list: if isSignedIn() && isValidId(paperId) && get(/databases/$(database)/documents/researchPapers/$(paperId)).data.userId == request.auth.uid;
+      allow create: if isSignedIn() && 
+                      isValidId(paperId) &&
+                      isValidId(chatId) &&
+                      isValidChat(incoming()) &&
+                      get(/databases/$(database)/documents/researchPapers/$(paperId)).data.userId == request.auth.uid;
+
+      function isValidChat(data) {
+        return data.keys().hasAll(['userId', 'role', 'content', 'timestamp']) &&
+               data.userId == request.auth.uid &&
+               data.role in ['user', 'ai'] &&
+               data.content is string && data.content.size() <= 10000 &&
+               data.timestamp == request.time;
+      }
+    }
+  }
+}
